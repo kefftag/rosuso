@@ -2,7 +2,8 @@ import * as FileSystem from 'expo-file-system';
 import { Receipt, BusinessPurpose } from '../types/Receipt';
 
 // Claude API configuration
-const ANTHROPIC_API_KEY = ''; // TODO: Add your Anthropic API key
+// INSTRUCTIONS: Copy this file to ocr.ts and add your API key below
+const ANTHROPIC_API_KEY = ''; // TODO: Add your Anthropic API key from https://console.anthropic.com/
 const CLAUDE_API_URL = 'https://api.anthropic.com/v1/messages';
 const CLAUDE_MODEL = 'claude-3-5-sonnet-20241022'; // Latest model with vision
 

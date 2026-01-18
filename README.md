@@ -57,11 +57,16 @@ npm install
 ```
 
 3. Configure Claude API (for OCR):
+   - Copy the example OCR file:
+     ```bash
+     cp src/services/ocr.example.ts src/services/ocr.ts
+     ```
    - Get your API key from [Anthropic Console](https://console.anthropic.com/)
-   - Add your API key to `src/services/ocr.ts`:
+   - Open `src/services/ocr.ts` and add your API key:
      ```typescript
      const ANTHROPIC_API_KEY = 'YOUR_API_KEY_HERE';
      ```
+   - The `ocr.ts` file is in `.gitignore` so your API key won't be committed
 
 ### Running the App
 
