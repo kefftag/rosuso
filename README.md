@@ -1,97 +1,177 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# RoSuSo - Receipt & Invoice Scanner
 
-# Getting Started
+RoSuSo is a mobile application for iOS and Android that uses your phone's camera to scan receipts and invoices in Japan, extract information using OCR, and export the data to Excel with automated monthly and yearly summaries.
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+## Features
 
-## Step 1: Start Metro
+- **Camera Integration**: Take pictures of receipts and invoices directly from the app
+- **OCR Text Extraction**: Automatically extract information from Japanese receipts using Google Cloud Vision API
+- **Smart Data Entry**: Auto-filled form with manual editing capability
+- **Business Purpose Detection**: Automatically suggests business purpose based on receipt content
+- **Local Database**: SQLite database for storing all receipt data
+- **Excel Export**: Export all receipts to Excel with:
+  - Main sheet with all receipt details
+  - Monthly summary sheet with totals
+  - Yearly summary sheet with totals (January 1 - December 31)
+- **Cross-Platform**: Runs on both iOS and Android using React Native and Expo
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+## Data Fields
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+The app extracts and stores the following information:
 
-```sh
-# Using npm
-npm start
+- **Date** (YYYY-MM-DD)
+- **Time** (HHMM, 24-hour format)
+- **Address**
+- **Name of Restaurant, Shop, or Transportation Method**
+- **Pax** (number of people)
+- **Total Paid** (including tax and service charges)
+- **Tax Rate** (8% or 10% dropdown)
+- **Business Purpose** (dropdown with auto-suggestion):
+  - Networking Meals & Entertainment
+  - Client Meals & Entertainment
+  - Small Gifts
+- **Photo of Receipt**
+- **Notes**
 
-# OR using Yarn
-yarn start
+## Getting Started
+
+### Prerequisites
+
+- Node.js >= 20
+- npm or yarn
+- Expo CLI (installed globally): `npm install -g expo-cli`
+- For iOS development: macOS with Xcode
+- For Android development: Android Studio
+
+### Installation
+
+1. Clone the repository:
+```bash
+git clone <repository-url>
+cd rosuso
 ```
 
-## Step 2: Build and run your app
+2. Install dependencies:
+```bash
+npm install
+```
 
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
+3. Configure Google Cloud Vision API (for OCR):
+   - Create a Google Cloud project
+   - Enable the Cloud Vision API
+   - Create an API key
+   - Add your API key to `src/services/ocr.ts`:
+     ```typescript
+     const GOOGLE_VISION_API_KEY = 'YOUR_API_KEY_HERE';
+     ```
 
-### Android
+### Running the App
 
-```sh
-# Using npm
+Start the Expo development server:
+
+```bash
+npm start
+```
+
+This will open Expo Developer Tools in your browser. From there you can:
+
+- Press `i` to run on iOS Simulator
+- Press `a` to run on Android Emulator
+- Scan the QR code with Expo Go app on your physical device
+
+Or run directly on specific platforms:
+
+```bash
+# iOS
+npm run ios
+
+# Android
 npm run android
 
-# OR using Yarn
-yarn android
+# Web (limited functionality)
+npm run web
 ```
+
+## Project Structure
+
+```
+rosuso/
+├── src/
+│   ├── screens/          # App screens
+│   │   ├── HomeScreen.tsx
+│   │   ├── CameraScreen.tsx
+│   │   ├── ReceiptFormScreen.tsx
+│   │   ├── ReceiptListScreen.tsx
+│   │   └── ReceiptDetailScreen.tsx
+│   ├── services/         # Business logic
+│   │   ├── database.ts   # SQLite database operations
+│   │   ├── ocr.ts        # OCR and data extraction
+│   │   └── excelExport.ts # Excel file generation
+│   ├── types/            # TypeScript type definitions
+│   │   ├── Receipt.ts
+│   │   └── navigation.ts
+│   └── utils/            # Utility functions
+├── assets/               # App icons and images
+├── App.tsx               # Main app component
+├── app.json              # Expo configuration
+└── package.json          # Dependencies
+```
+
+## Building for Production
 
 ### iOS
 
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
-
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
-
-```sh
-bundle install
+1. Configure your app in `app.json` (bundle identifier, version, etc.)
+2. Build using EAS:
+```bash
+npx expo build:ios
 ```
 
-Then, and every time you update your native dependencies, run:
+### Android
 
-```sh
-bundle exec pod install
+1. Configure your app in `app.json` (package name, version, etc.)
+2. Build using EAS:
+```bash
+npx expo build:android
 ```
 
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
+For more details, see [Expo's deployment documentation](https://docs.expo.dev/distribution/introduction/).
 
-```sh
-# Using npm
-npm run ios
+## Technologies Used
 
-# OR using Yarn
-yarn ios
-```
+- **React Native** - Cross-platform mobile framework
+- **Expo** - Development and deployment platform
+- **TypeScript** - Type-safe JavaScript
+- **React Navigation** - Navigation library
+- **Expo Camera** - Camera functionality
+- **Expo SQLite** - Local database
+- **Google Cloud Vision API** - OCR text recognition
+- **SheetJS (xlsx)** - Excel file generation
+- **Expo File System** - File management
+- **Expo Sharing** - File sharing functionality
 
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
+## Development Notes
 
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
+- The OCR service requires a Google Cloud Vision API key. Without it, the app will still work but won't auto-extract data from images.
+- All receipt data is stored locally on the device using SQLite.
+- Excel exports include formulas for automatic monthly and yearly summaries.
+- The app supports Japanese text recognition optimized for receipts and invoices.
 
-## Step 3: Modify your app
+## Future Enhancements
 
-Now that you have successfully run the app, let's make changes!
+Potential features to add:
+- Cloud backup and sync
+- Multiple currency support
+- Advanced search and filtering
+- Receipt analytics and insights
+- Category-based reporting
+- PDF export option
+- Receipt templates for common vendors
 
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
+## License
 
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
+This project is licensed under the MIT License.
 
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
+## Support
 
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+For issues, questions, or contributions, please open an issue on the GitHub repository.

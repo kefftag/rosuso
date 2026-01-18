@@ -1,4 +1,55 @@
 {
-  "name": "RoSuSo",
-  "displayName": "RoSuSo"
+  "expo": {
+    "name": "RoSuSo",
+    "slug": "rosuso",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.rosuso.app",
+      "infoPlist": {
+        "NSCameraUsageDescription": "This app needs camera access to scan receipts and invoices.",
+        "NSPhotoLibraryUsageDescription": "This app needs photo library access to save and retrieve receipt images."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#ffffff"
+      },
+      "package": "com.rosuso.app",
+      "permissions": [
+        "CAMERA",
+        "READ_EXTERNAL_STORAGE",
+        "WRITE_EXTERNAL_STORAGE"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow RoSuSo to access your camera to scan receipts."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow RoSuSo to access your photos to select receipt images."
+        }
+      ]
+    ]
+  }
 }
