@@ -1,7 +1,10 @@
+import * as FileSystem from 'expo-file-system';
 import { Receipt, BusinessPurpose } from '../types/Receipt';
 
-// Google Cloud Vision API configuration
-const GOOGLE_VISION_API_KEY = ''; // TODO: Add your Google Cloud Vision API key
+// Claude API configuration
+const ANTHROPIC_API_KEY = ''; // TODO: Add your Anthropic API key
+const CLAUDE_API_URL = 'https://api.anthropic.com/v1/messages';
+const CLAUDE_MODEL = 'claude-3-5-sonnet-20241022'; // Latest model with vision
 
 export interface OCRResult {
   fullText: string;
@@ -10,52 +13,118 @@ export interface OCRResult {
 
 export async function performOCR(imageUri: string): Promise<OCRResult> {
   try {
-    // Convert image to base64
-    const base64Image = await fetch(imageUri)
-      .then(res => res.blob())
-      .then(blob => {
-        return new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onloadend = () => {
-            const base64data = (reader.result as string).split(',')[1];
-            resolve(base64data);
-          };
-          reader.onerror = reject;
-          reader.readAsDataURL(blob);
-        });
-      });
+    // Read image as base64
+    const base64Image = await FileSystem.readAsStringAsync(imageUri, {
+      encoding: FileSystem.EncodingType.Base64,
+    });
 
-    // Call Google Cloud Vision API
-    const response = await fetch(
-      `https://vision.googleapis.com/v1/images:annotate?key=${GOOGLE_VISION_API_KEY}`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          requests: [
-            {
-              image: {
-                content: base64Image,
-              },
-              features: [
-                {
-                  type: 'TEXT_DETECTION',
-                  maxResults: 1,
+    // Determine image type from URI
+    let mediaType = 'image/jpeg';
+    if (imageUri.toLowerCase().endsWith('.png')) {
+      mediaType = 'image/png';
+    } else if (imageUri.toLowerCase().endsWith('.webp')) {
+      mediaType = 'image/webp';
+    } else if (imageUri.toLowerCase().endsWith('.gif')) {
+      mediaType = 'image/gif';
+    }
+
+    // Call Claude API with vision
+    const response = await fetch(CLAUDE_API_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': ANTHROPIC_API_KEY,
+        'anthropic-version': '2023-06-01',
+      },
+      body: JSON.stringify({
+        model: CLAUDE_MODEL,
+        max_tokens: 1024,
+        messages: [
+          {
+            role: 'user',
+            content: [
+              {
+                type: 'image',
+                source: {
+                  type: 'base64',
+                  media_type: mediaType,
+                  data: base64Image,
                 },
-              ],
-            },
-          ],
-        }),
-      }
-    );
+              },
+              {
+                type: 'text',
+                text: `Analyze this Japanese receipt/invoice image and extract the following information. Return ONLY a valid JSON object with these exact fields (use null for missing data):
+
+{
+  "date": "YYYY-MM-DD format",
+  "time": "HHMM in 24-hour format (e.g., 1430 for 2:30 PM)",
+  "address": "full address if visible",
+  "name": "name of restaurant, shop, or transportation method",
+  "pax": number of people (integer, default to 1 if not found),
+  "totalPaid": total amount paid as a number (no currency symbols or commas),
+  "taxRate": 8 or 10 (the tax rate percentage),
+  "businessPurpose": one of exactly: "Networking Meals & Entertainment", "Client Meals & Entertainment", or "Small Gifts",
+  "notes": "any additional relevant information from the receipt"
+}
+
+For businessPurpose, analyze the type of establishment and context:
+- "Small Gifts" if it's a gift shop, souvenir store, or mentions gifts
+- "Client Meals & Entertainment" if it mentions clients, business meetings, or formal dining
+- "Networking Meals & Entertainment" as default for general restaurants/meals
+
+Important:
+- Return ONLY the JSON object, no markdown formatting, no explanations
+- Use null for any field you cannot determine
+- Ensure totalPaid is a number without currency symbols
+- Ensure date is in YYYY-MM-DD format
+- Ensure time is 4 digits in HHMM format (24-hour)`,
+              },
+            ],
+          },
+        ],
+      }),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      console.error('Claude API Error:', errorData);
+      throw new Error(`Claude API error: ${response.status}`);
+    }
 
     const result = await response.json();
-    const fullText = result.responses[0]?.fullTextAnnotation?.text || '';
+    const content = result.content?.[0]?.text || '';
 
-    // Extract data from the OCR text
-    const extractedData = extractReceiptData(fullText);
+    // Extract JSON from the response
+    let extractedData: Partial<Receipt> = {};
+    let fullText = content;
+
+    try {
+      // Try to parse the response as JSON
+      const jsonMatch = content.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        const parsedData = JSON.parse(jsonMatch[0]);
+
+        // Map the parsed data to our Receipt type
+        extractedData = {
+          date: parsedData.date || undefined,
+          time: parsedData.time || undefined,
+          address: parsedData.address || '',
+          name: parsedData.name || '',
+          pax: parsedData.pax || 1,
+          totalPaid: parsedData.totalPaid || undefined,
+          taxRate: parsedData.taxRate === 8 || parsedData.taxRate === 10
+            ? parsedData.taxRate
+            : undefined,
+          businessPurpose: isValidBusinessPurpose(parsedData.businessPurpose)
+            ? parsedData.businessPurpose
+            : 'Networking Meals & Entertainment',
+          notes: parsedData.notes || '',
+        };
+      }
+    } catch (parseError) {
+      console.error('Error parsing Claude response:', parseError);
+      // If parsing fails, return empty extracted data
+    }
 
     return {
       fullText,
@@ -63,101 +132,14 @@ export async function performOCR(imageUri: string): Promise<OCRResult> {
     };
   } catch (error) {
     console.error('OCR Error:', error);
-    throw new Error('Failed to perform OCR');
+    throw new Error('Failed to perform OCR with Claude API');
   }
 }
 
-function extractReceiptData(text: string): Partial<Receipt> {
-  const extracted: Partial<Receipt> = {};
-
-  // Extract date (YYYY-MM-DD, YYYY/MM/DD, or Japanese format)
-  const datePatterns = [
-    /(\d{4})[年\-\/](\d{1,2})[月\-\/](\d{1,2})[日]?/,
-    /(\d{1,2})[月\-\/](\d{1,2})[日]?\s*(\d{4})?/,
-  ];
-
-  for (const pattern of datePatterns) {
-    const dateMatch = text.match(pattern);
-    if (dateMatch) {
-      let year, month, day;
-      if (pattern === datePatterns[0]) {
-        [, year, month, day] = dateMatch;
-      } else {
-        [, month, day, year] = dateMatch;
-        if (!year) year = new Date().getFullYear().toString();
-      }
-      extracted.date = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
-      break;
-    }
-  }
-
-  // Extract time (HH:MM or HHMM)
-  const timeMatch = text.match(/(\d{1,2})[:\：](\d{2})/);
-  if (timeMatch) {
-    const [, hours, minutes] = timeMatch;
-    extracted.time = `${hours.padStart(2, '0')}${minutes}`;
-  }
-
-  // Extract total amount (¥, 円, or just numbers)
-  const amountPatterns = [
-    /合計[^\d]*[¥￥]?[\s]*(\d{1,3}(?:,\d{3})*(?:\.\d{2})?)/,
-    /[¥￥][\s]*(\d{1,3}(?:,\d{3})*(?:\.\d{2})?)/,
-    /(\d{1,3}(?:,\d{3})*)\s*円/,
-  ];
-
-  for (const pattern of amountPatterns) {
-    const amountMatch = text.match(pattern);
-    if (amountMatch) {
-      const amountStr = amountMatch[1].replace(/,/g, '');
-      extracted.totalPaid = parseFloat(amountStr);
-      break;
-    }
-  }
-
-  // Extract tax rate (8% or 10%)
-  const taxMatch = text.match(/(\d{1,2})%/);
-  if (taxMatch) {
-    const rate = parseInt(taxMatch[1]);
-    if (rate === 8 || rate === 10) {
-      extracted.taxRate = rate as 8 | 10;
-    }
-  }
-
-  // Guess business purpose based on keywords
-  extracted.businessPurpose = guessBusinessPurpose(text);
-
-  // Try to extract establishment name (first few lines usually)
-  const lines = text.split('\n').filter(line => line.trim().length > 0);
-  if (lines.length > 0) {
-    extracted.name = lines[0].trim();
-  }
-
-  return extracted;
-}
-
-function guessBusinessPurpose(text: string): BusinessPurpose {
-  const lowerText = text.toLowerCase();
-
-  // Check for gift-related keywords
-  if (
-    lowerText.includes('gift') ||
-    lowerText.includes('お土産') ||
-    lowerText.includes('贈り物') ||
-    lowerText.includes('プレゼント')
-  ) {
-    return 'Small Gifts';
-  }
-
-  // Check for client-related keywords
-  if (
-    lowerText.includes('client') ||
-    lowerText.includes('顧客') ||
-    lowerText.includes('取引先') ||
-    lowerText.includes('お客様')
-  ) {
-    return 'Client Meals & Entertainment';
-  }
-
-  // Default to networking
-  return 'Networking Meals & Entertainment';
+function isValidBusinessPurpose(value: any): value is BusinessPurpose {
+  return (
+    value === 'Networking Meals & Entertainment' ||
+    value === 'Client Meals & Entertainment' ||
+    value === 'Small Gifts'
+  );
 }

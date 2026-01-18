@@ -5,7 +5,7 @@ RoSuSo is a mobile application for iOS and Android that uses your phone's camera
 ## Features
 
 - **Camera Integration**: Take pictures of receipts and invoices directly from the app
-- **OCR Text Extraction**: Automatically extract information from Japanese receipts using Google Cloud Vision API
+- **OCR Text Extraction**: Automatically extract information from Japanese receipts using Claude API with vision capabilities
 - **Smart Data Entry**: Auto-filled form with manual editing capability
 - **Business Purpose Detection**: Automatically suggests business purpose based on receipt content
 - **Local Database**: SQLite database for storing all receipt data
@@ -56,13 +56,11 @@ cd rosuso
 npm install
 ```
 
-3. Configure Google Cloud Vision API (for OCR):
-   - Create a Google Cloud project
-   - Enable the Cloud Vision API
-   - Create an API key
+3. Configure Claude API (for OCR):
+   - Get your API key from [Anthropic Console](https://console.anthropic.com/)
    - Add your API key to `src/services/ocr.ts`:
      ```typescript
-     const GOOGLE_VISION_API_KEY = 'YOUR_API_KEY_HERE';
+     const ANTHROPIC_API_KEY = 'YOUR_API_KEY_HERE';
      ```
 
 ### Running the App
@@ -145,14 +143,14 @@ For more details, see [Expo's deployment documentation](https://docs.expo.dev/di
 - **React Navigation** - Navigation library
 - **Expo Camera** - Camera functionality
 - **Expo SQLite** - Local database
-- **Google Cloud Vision API** - OCR text recognition
+- **Claude API (Anthropic)** - OCR and intelligent data extraction with vision
 - **SheetJS (xlsx)** - Excel file generation
 - **Expo File System** - File management
 - **Expo Sharing** - File sharing functionality
 
 ## Development Notes
 
-- The OCR service requires a Google Cloud Vision API key. Without it, the app will still work but won't auto-extract data from images.
+- The OCR service requires an Anthropic API key. Without it, the app will still work but won't auto-extract data from images.
 - All receipt data is stored locally on the device using SQLite.
 - Excel exports include formulas for automatic monthly and yearly summaries.
 - The app supports Japanese text recognition optimized for receipts and invoices.
